@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Preparation Before the Test · J.A.R.V.I.S.</title>
+  <meta name="description" content="Тренажёр слов: видишь слово по-русски и по-узбекски — пишешь по-английски.">
+  <meta name="theme-color" content="#050B1E">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Tektur:wght@500;600;700&family=Noto+Color+Emoji&display=swap">
+  <link rel="stylesheet" href="/css/jarvis.css">
+  <link rel="stylesheet" href="/css/words.css">
+  <script type="module" src="/js/words.js"></script>
+</head>
+<body class="words-page">
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9M13 17V5M8 17v-3"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.33 2q2 0 3.67-.8a1 1 0 0 1 1 .8v11a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.53"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></symbol>
+  </svg>
+
+  <div class="backdrop" aria-hidden="true"></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <div class="wrap">
+    <header class="nav words-nav">
+      <a class="brand" href="/" aria-label="J.A.R.V.I.S.">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="6.5"/><circle cx="16" cy="16" r="11.5" stroke-dasharray="4 3"/><circle cx="16" cy="16" r="15" opacity=".35"/></svg>
+        <span class="brand-text"><span class="brand-name">J.A.R.V.I.S.</span><span class="brand-sub" data-i18n="nav.words">Word test</span></span>
+      </a>
+      <a class="icon-btn" href="/#/jarvis" data-i18n-aria="nav.voice" data-i18n-title="nav.voice"><svg class="icon"><use href="#i-mic"/></svg></a>
+      <div class="seg lang-switch" role="group" data-i18n-aria="nav.lang">
+        <button type="button" data-lang-btn="en">EN</button>
+        <button type="button" data-lang-btn="ru">RU</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- START -->
+      <section id="start">
+        <div class="card glass hud-corners hero-card">
+          <p class="kicker">Vocabulary · EN ← RU / UZ</p>
+          <h1 class="display" data-i18n-html="words.title">Preparation <b>Before the Test</b></h1>
+          <p class="sub" data-i18n="words.sub">Подготовка перед тестом</p>
+          <div class="chips3">
+            <div class="chip3"><b id="cWords">75</b><span data-i18n="words.chip.words">слов</span></div>
+            <div class="chip3"><b id="cTime">22:00</b><span data-i18n="words.chip.time">время</span></div>
+            <div class="chip3"><b>1</b><span data-i18n="words.chip.point">балл за слово</span></div>
+          </div>
+          <ul class="rules">
+            <li><svg class="icon"><use href="#i-eye"/></svg><span data-i18n-html="words.rule1"></span></li>
+            <li><svg class="icon"><use href="#i-arrow-right"/></svg><span data-i18n="words.rule2"></span></li>
+            <li><svg class="icon"><use href="#i-flame"/></svg><span data-i18n="words.rule3"></span></li>
+            <li><svg class="icon"><use href="#i-chart"/></svg><span data-i18n="words.rule4"></span></li>
+          </ul>
+          <label class="field-label" for="nm" data-i18n="words.name">Твоё имя (по желанию)</label>
+          <input class="input" type="text" id="nm" autocomplete="off" maxlength="40" data-i18n-ph="words.name.ph">
+          <button class="btn btn-primary btn-lg wide start-btn" id="go" type="button"><svg class="icon"><use href="#i-rocket"/></svg><span data-i18n="words.start">Начать тест</span></button>
+        </div>
+      </section>
+
+      <!-- QUIZ -->
+      <section id="quiz" class="hidden">
+        <div class="top">
+          <span class="pill" id="cnt" data-i18n-title="words.progress"></span>
+          <span class="pill streak" id="stk" data-i18n-title="words.streak"><svg class="icon"><use href="#i-flame"/></svg><span id="stkN">0</span></span>
+          <span class="pill" id="tm" data-i18n-title="words.timer"><svg class="icon"><use href="#i-timer"/></svg><span id="tmv"></span></span>
+        </div>
+        <div class="bar" aria-hidden="true"><i id="pb"></i></div>
+        <div class="card glass qcard" id="qc">
+          <div class="pic" id="pic"></div>
+          <div class="ru" id="ru"></div>
+          <div class="uz" id="uz"></div>
+          <span class="tag" id="hn"></span>
+          <input type="text" id="ans" data-i18n-ph="words.answer.ph" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" lang="en">
+          <div class="fb" id="fb" aria-live="polite"></div>
+          <div class="nav-row"><button class="btn btn-primary btn-lg wide" id="next" type="button"><span id="nextLabel">Next</span><svg class="icon"><use href="#i-arrow-right"/></svg></button></div>
+        </div>
+        <div class="endrow"><button class="btn btn-ghost" id="fin" type="button"><svg class="icon"><use href="#i-flag"/></svg><span data-i18n="words.finishEarly">Завершить досрочно</span></button></div>
+      </section>
+
+      <!-- RESULTS -->
+      <section id="res" class="hidden">
+        <div class="card glass hud-corners">
+          <div class="res-head">
+            <h2 id="rt" class="display"></h2>
+            <div class="ring" id="ring"><div><span class="emo" id="rEmo"></span><div class="score" id="sc"></div></div></div>
+            <div class="mu" id="rl"></div>
+          </div>
+          <div class="kp">
+            <div class="c"><b id="kc"></b><span data-i18n="words.correct">верно</span></div>
+            <div class="w"><b id="kw"></b><span data-i18n="words.wrong">с ошибкой</span></div>
+            <div><b id="ku"></b><span data-i18n="words.empty">пусто</span></div>
+          </div>
+          <div class="seg wide" id="fl" role="group">
+            <button type="button" data-f="all" data-i18n="words.filter.all">Все</button>
+            <button type="button" data-f="no" data-i18n="words.filter.wrong">Ошибки</button>
+          </div>
+          <div id="rv"></div>
+          <div class="res-actions">
+            <button class="btn btn-primary btn-lg wide" id="again" type="button"><svg class="icon"><use href="#i-rotate"/></svg><span data-i18n="words.again">Пройти ещё раз</span></button>
+            <a class="btn btn-ghost btn-lg wide" href="/#/jarvis"><svg class="icon"><use href="#i-mic"/></svg><span data-i18n="words.voice">Потренировать речь с JARVIS</span></a>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal hidden" id="md" role="dialog" aria-modal="true" aria-labelledby="mdT">
+    <div class="card glass">
+      <h2 id="mdT" data-i18n="words.modal.t">Завершить тест?</h2>
+      <p id="mt" class="mu"></p>
+      <div class="row">
+        <button class="btn" id="mc" type="button" data-i18n="words.modal.continue">Продолжить</button>
+        <button class="btn btn-primary" id="mo" type="button" data-i18n="words.modal.finish">Завершить</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
