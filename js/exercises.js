@@ -4,7 +4,7 @@
 import { checkAnswer, checkStory, checkWord, compareSentence, stars as starCount } from "./check.js";
 import * as progress from "./progress.js";
 import * as speech from "./speech.js";
-import { el, esc, icon, sleep, starsHtml } from "./ui.js";
+import { el, esc, icon, plural, sleep, starsHtml } from "./ui.js";
 
 const PRAISE = ["Great!", "Well done!", "Perfect!", "Excellent!", "Nice one!", "Brilliant!"];
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -54,6 +54,13 @@ function chipsHtml(words) {
   return words.map((w) => `<span class="w w-${w.status}">${esc(w.word)}</span>`).join(" ");
 }
 
+// Bring new feedback (or the next control) into view inside the lesson.
+function reveal(node) {
+  if (!node) return;
+  const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  requestAnimationFrame(() => node.scrollIntoView({ block: "nearest", behavior: smooth ? "smooth" : "auto" }));
+}
+
 function feedback(slot, { tone = "info", title, text = "", say = "" }) {
   slot.replaceChildren(
     el(`<div class="fb fb-${tone}">
@@ -63,6 +70,7 @@ function feedback(slot, { tone = "info", title, text = "", say = "" }) {
     </div>`),
   );
   slot.querySelector(".say")?.addEventListener("click", () => speech.speak(say));
+  reveal(slot);
 }
 
 function bestCompare(target, candidates) {
@@ -76,7 +84,7 @@ function bestCompare(target, candidates) {
 }
 
 // Big microphone with live transcript, errors and a typing fallback.
-function micBlock(ctx, { prompt = "Нажмите и говорите", maxMs = 9000, onResult }) {
+export function micBlock(ctx, { prompt = "Нажмите и говорите", maxMs = 9000, onResult }) {
   const box = el(`<div class="mic-block">
     <button class="mic" type="button" aria-label="Говорить">${icon("mic")}<span class="mic-ring" aria-hidden="true"></span></button>
     <p class="mic-label">${esc(prompt)}</p>
@@ -167,7 +175,14 @@ function micBlock(ctx, { prompt = "Нажмите и говорите", maxMs = 
 }
 
 function fillPlaceholders(text, values) {
-  return text.replace(/\{(\w+)\}/g, (_, k) => values[k === "country" ? "country" : k] || "___");
+  return text.replace(/\{(\w+)\}/g, (_, k) => values[k] || "___");
+}
+
+// Keep names and places capitalised in sentences the learner said or typed.
+function withValue(sentence, value) {
+  if (!value) return sentence;
+  const at = sentence.toLowerCase().indexOf(value.toLowerCase());
+  return at < 0 ? sentence : sentence.slice(0, at) + value + sentence.slice(at + value.length);
 }
 
 // ── 1. Intro card for a daily lesson ─────────────────────────────────────
@@ -337,10 +352,11 @@ async function qa(step, body, ctx) {
           score = 1;
           say = pick(PRAISE);
           feedback(fb, { tone: "ok", title: "Отлично!", text: mode === "short" ? "Даже полным предложением — супер!" : "Полный и правильный ответ." });
-          saveProfile(q, polish(text), r.value);
+          saveProfile(q, withValue(polish(text), r.value), r.value);
         } else if (r.level === "short") {
-          saveProfile(q, r.suggestion.includes("___") ? "" : r.suggestion, r.value);
-          say = r.suggestion.includes("___") ? q.model : r.suggestion;
+          const open = !r.suggestion || r.suggestion.includes("___");
+          saveProfile(q, open ? "" : r.suggestion, r.value);
+          say = open ? q.model : r.suggestion;
           if (mode === "short") {
             score = 1;
             feedback(fb, { tone: "ok", title: "Хорошо!", text: "Полным предложением это звучит так:", say });
@@ -475,6 +491,7 @@ async function dialogue(step, body, ctx) {
       };
       rerender = render;
       render();
+      reveal(turn);
     });
     rerender = null;
     scores.push(s);
@@ -612,6 +629,7 @@ async function soundPair(step, body, ctx) {
       feedback(fb, right ? { tone: "ok", title: `Верно! Это «${target}».`, text: "Нажимайте на слова, чтобы сравнить их ещё раз." } : { tone: "warn", title: `Это было «${target}».`, text: "Нажмите на оба слова и послушайте разницу." });
       if (right) ctx.core.wave(0.5);
       root.querySelector(".say-part").hidden = false;
+      reveal(root.querySelector(".say-part"));
     }),
   );
   root.querySelector(".mic-slot").append(
@@ -742,7 +760,7 @@ async function talk(step, body, ctx) {
       <button class="pill-btn" type="button" data-undo disabled>${icon("undo")}<span>Стереть последнее</span></button>
     </div>
     <div class="mic-slot"></div>
-    <button class="btn btn-primary wide" type="button" data-finish disabled>${icon("check")}Готово — проверить</button>
+    <button class="btn wide" type="button" data-finish disabled>${icon("check")}Готово — проверить рассказ</button>
     <div class="fb-slot" aria-live="polite"></div>
   </div>`);
   const transcript = root.querySelector(".transcript");
@@ -768,6 +786,7 @@ async function talk(step, body, ctx) {
       onResult: async (text) => {
         parts.push(polish(text));
         update();
+        reveal(finish);
       },
     }),
   );
@@ -814,7 +833,7 @@ async function summary(step, body, ctx) {
     <p class="ex-sub">${esc(ctx.doneText || "Урок пройден.")}</p>
     <div class="stats-row">
       <div><b>+${xp}</b><span>XP</span></div>
-      <div><b>${icon("flame", "flame")}${streak}</b><span>дней подряд</span></div>
+      <div><b>${icon("flame", "flame")}${streak}</b><span>${plural(streak, "день", "дня", "дней")} подряд</span></div>
       <div><b>${Math.round(score * 100)}%</b><span>точность</span></div>
     </div>
     ${

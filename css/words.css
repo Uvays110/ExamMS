@@ -1,4 +1,4 @@
-/* Word test — layered on top of jarvis.css tokens and components. */
+/* Word test — layered on top of base.css tokens and components. */
 .words-page .emo,
 .pic .emo {
   font-family: "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", sans-serif;

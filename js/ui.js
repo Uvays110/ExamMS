@@ -53,6 +53,7 @@ export function openSheet(render) {
     const onClose = () => resolve(undefined);
     dlg.addEventListener("close", onClose, { once: true });
     render(body, close);
+    if (dlg.open) return;
     if (typeof dlg.showModal === "function") dlg.showModal();
     else dlg.setAttribute("open", "");
   });

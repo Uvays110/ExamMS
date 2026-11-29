@@ -1,6 +1,23 @@
 // Word trainer: see the word in Russian and Uzbek, type it in English.
 // Word list: [English, Russian, Uzbek, hint, picture]
-import { applyI18n, bindLangSwitches, onLangChange, t } from "./i18n.js";
+// Interface strings (Russian).
+const STR = {
+  "words.next": "Далее",
+  "words.finish": "Завершить",
+  "words.praise": "Отлично!|Супер!|Да!|Верно!|Так держать!|Правильно!",
+  "words.notQuite": "Не совсем",
+  "words.skipped": "Пропущено",
+  "words.modal.left": "Слов впереди: {n}. Они будут засчитаны как пустые.",
+  "words.modal.none": "Все слова пройдены.",
+  "words.resultFor": "Результат: ",
+  "words.result": "Твой результат",
+  "words.timeLabel": "время",
+  "words.timeUp": "время вышло",
+  "words.bestStreak": "лучшая серия",
+  "words.noAnswer": "нет ответа",
+  "words.noMistakes": "Ошибок нет, отличный результат!",
+};
+const t = (key, vars = {}) => (STR[key] || key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ""));
 
 const DATA = [
  ["a bottle of","бутылка ...","(bir) shisha","","🍾"],
@@ -416,17 +433,8 @@ function burst(ok) {
 }
 
 /* ---------- events ---------- */
-applyI18n();
-bindLangSwitches();
 $("cWords").textContent = W.length;
 $("cTime").textContent = fmt(T);
-onLangChange(() => {
-  if (S.ws && !S.done) $("nextLabel").textContent = S.i === S.ws.length - 1 ? t("words.finish") : t("words.next");
-  if (S.done) {
-    renderResultText();
-    setF(S.filter || "all");
-  }
-});
 $("go").onclick = begin;
 $("nm").addEventListener("keydown", (e) => {
   if (e.key === "Enter") begin();
