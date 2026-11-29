@@ -1,18 +1,15 @@
 {
-  "name": "jarvis-speaking",
+  "name": "speakcore",
   "version": "2.0.0",
   "private": true,
-  "description": "J.A.R.V.I.S. Speaking — a voice-first AI English tutor with an interactive 3D AI core.",
+  "description": "SpeakCore — free English speaking course for absolute beginners (A0–A1). Static site: browser speech recognition + British voice, 3D core.",
   "type": "module",
-  "main": "server.js",
   "engines": {
     "node": ">=20.12"
   },
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
+    "dev": "node scripts/serve.mjs",
     "test": "node --test",
-    "check": "node scripts/check.mjs",
     "build:vendor": "node scripts/build-vendor.mjs"
   },
   "repository": {
@@ -20,9 +17,6 @@
     "url": "git+https://github.com/Uvays110/ExamMS.git"
   },
   "license": "UNLICENSED",
-  "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0"
-  },
   "devDependencies": {
     "esbuild": "^0.25.12",
     "three": "0.187.0"
