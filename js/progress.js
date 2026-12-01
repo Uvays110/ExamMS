@@ -1,6 +1,6 @@
 // Learner progress, saved on this device (localStorage). No account, no server.
-import { store } from "./store.js";
-import { TOTAL_DAYS, UNITS, DAYS_PER_UNIT, dayId } from "./content.js";
+import { store } from "./store.js?v=2.1.0";
+import { TOTAL_DAYS, UNITS, DAYS_PER_UNIT, dayId } from "./content.js?v=2.1.0";
 
 const KEY = "progress";
 const DEFAULT = { done: {}, xp: 0, streak: 0, lastDay: null, spoken: 0, profile: {}, values: {}, best: {}, history: {} };

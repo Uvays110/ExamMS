@@ -1,10 +1,11 @@
 // Exercise screens. Each one renders into the lesson body and resolves with
 // { score: 0..1, xp } when the learner taps "Далее". Learners are never
 // blocked: they can always move on, but every attempt gets clear feedback.
-import { checkAnswer, checkStory, checkWord, compareSentence, stars as starCount } from "./check.js";
-import * as progress from "./progress.js";
-import * as speech from "./speech.js";
-import { el, esc, icon, plural, sleep, starsHtml } from "./ui.js";
+import { checkAnswer, checkStory, checkWord, compareSentence, stars as starCount } from "./check.js?v=2.1.0";
+import * as progress from "./progress.js?v=2.1.0";
+import * as speech from "./speech.js?v=2.1.0";
+import { sessionStore } from "./store.js?v=2.1.0";
+import { el, esc, icon, plural, sleep, starsHtml } from "./ui.js?v=2.1.0";
 
 const PRAISE = ["Great!", "Well done!", "Perfect!", "Excellent!", "Nice one!", "Brilliant!"];
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -84,9 +85,17 @@ function bestCompare(target, candidates) {
 }
 
 // Big microphone with live transcript, errors and a typing fallback.
-export function micBlock(ctx, { prompt = "Нажмите и говорите", maxMs = 9000, onResult }) {
+// Works with a quick tap (tap again or just stop talking to finish) and with
+// press-and-hold like a voice message (release to finish), for touch, mouse,
+// keyboard and screen readers. On iPhone a long touch must never select text
+// or open the callout, so touches on the button are handled here directly.
+const HOLD_MS = 450;
+const micStartMode = () => sessionStore.get("micStart", "press");
+
+export function micBlock(ctx, { prompt = "Нажмите и говорите", maxMs = 20000, onResult }) {
   const box = el(`<div class="mic-block">
-    <button class="mic" type="button" aria-label="Говорить">${icon("mic")}<span class="mic-ring" aria-hidden="true"></span></button>
+    <button class="mic" type="button" aria-label="Говорить" aria-pressed="false">${icon("mic")}<span class="mic-ring" aria-hidden="true"></span></button>
+    <p class="rec-status" aria-hidden="true"><span class="rec-dot"></span><span class="rec-time">0:00</span><span class="eq"><i></i><i></i><i></i><i></i><i></i></span></p>
     <p class="mic-label">${esc(prompt)}</p>
     <p class="mic-live" aria-live="polite"></p>
     <p class="mic-error" role="alert" hidden></p>
@@ -100,18 +109,51 @@ export function micBlock(ctx, { prompt = "Нажмите и говорите", m
   const label = box.querySelector(".mic-label");
   const live = box.querySelector(".mic-live");
   const err = box.querySelector(".mic-error");
+  const recTime = box.querySelector(".rec-time");
   const form = box.querySelector(".type-form");
   const input = form.querySelector("input");
   let session = null;
   let busy = false;
+  let pressAt = 0; // when the current press began (0 = finger/mouse is up)
+  let mode = "tap"; // "tap" or "hold" (push-to-talk)
+  let holdTimer = 0;
+  let retryOnRelease = false;
+  let lastPointer = -1e9;
+  let clock = 0;
+  let hearTimer = 0;
 
   const showError = (text) => {
+    if (!text) return;
     err.textContent = text;
     err.hidden = false;
   };
   const openTyping = () => {
     form.hidden = false;
     box.querySelector(".type-toggle").hidden = true;
+  };
+  const setLabel = () => {
+    label.textContent = !session ? prompt : mode === "hold" ? "Говорите… Отпустите, чтобы закончить" : "Говорите… Нажмите ещё раз, чтобы закончить";
+  };
+  const setListening = (on) => {
+    box.classList.toggle("listening", on);
+    box.classList.remove("hearing");
+    mic.setAttribute("aria-pressed", String(on));
+    mic.setAttribute("aria-label", on ? "Закончить запись" : "Говорить");
+    clearInterval(clock);
+    if (on) {
+      const t0 = performance.now();
+      recTime.textContent = "0:00";
+      clock = setInterval(() => {
+        const sec = Math.floor((performance.now() - t0) / 1000);
+        recTime.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+      }, 250);
+    }
+    setLabel();
+  };
+  const hearing = () => {
+    box.classList.add("hearing");
+    clearTimeout(hearTimer);
+    hearTimer = setTimeout(() => box.classList.remove("hearing"), 700);
   };
   const handle = async (text, alts, typed) => {
     busy = true;
@@ -124,26 +166,30 @@ export function micBlock(ctx, { prompt = "Нажмите и говорите", m
     }
   };
 
-  mic.addEventListener("click", async () => {
-    speech.unlock();
-    if (busy) return;
-    if (session) {
-      session.stop();
-      return;
-    }
+  async function start(from) {
+    if (busy || session || mic.disabled || ctx.aborted) return;
     err.hidden = true;
     live.textContent = "";
-    box.classList.add("listening");
-    mic.setAttribute("aria-label", "Закончить");
-    label.textContent = "Говорите… Нажмите ещё раз, чтобы закончить";
-    session = speech.listen({ maxMs, onInterim: (t) => (live.textContent = t) });
-    const r = await session.promise;
-    session = null;
-    box.classList.remove("listening");
-    mic.setAttribute("aria-label", "Говорить");
-    label.textContent = prompt;
-    if (ctx.aborted) return;
+    const s = speech.listen({ maxMs, onInterim: (t) => (live.textContent = t), onActivity: hearing });
+    session = s;
+    setListening(true);
+    if (mode === "hold") s.hold(true);
+    const r = await s.promise;
+    if (session === s) session = null;
+    setListening(false);
+    if (ctx.aborted || r.error === "aborted") return;
     if (!r.text) {
+      // Some browsers only open the microphone from a completed tap. If a
+      // start on touch-down was refused, start on release from now on.
+      if (r.error === "not-allowed" && from === "press" && !r.started) {
+        sessionStore.set("micStart", "release");
+        if (pressAt) {
+          retryOnRelease = true;
+          return;
+        }
+        showError("Нажмите на микрофон ещё раз.");
+        return;
+      }
       showError(speech.listenError(r.error || "no-speech"));
       if (["not-allowed", "service-not-allowed", "unsupported", "language-not-supported"].includes(r.error)) openTyping();
       return;
@@ -151,6 +197,94 @@ export function micBlock(ctx, { prompt = "Нажмите и говорите", m
     live.textContent = `«${r.text}»`;
     progress.countSpoken();
     await handle(r.text, r.alternatives.flat(), false);
+  }
+
+  const press = () => {
+    lastPointer = performance.now();
+    if (mic.disabled || busy) return;
+    if (session) {
+      // A second tap while listening finishes the answer.
+      pressAt = 0;
+      session.stop();
+      return;
+    }
+    pressAt = performance.now();
+    mode = "tap";
+    retryOnRelease = false;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {
+      if (!pressAt || !session) return;
+      mode = "hold";
+      session.hold(true);
+      setLabel();
+    }, HOLD_MS);
+    if (micStartMode() === "press") start("press");
+  };
+  const release = () => {
+    lastPointer = performance.now();
+    clearTimeout(holdTimer);
+    if (!pressAt) return;
+    pressAt = 0;
+    if (retryOnRelease || micStartMode() === "release") {
+      retryOnRelease = false;
+      if (!session) {
+        mode = "tap";
+        start("release");
+      }
+      return;
+    }
+    if (mode === "hold" && session) session.stop(); // push-to-talk: release = done
+  };
+
+  if (window.PointerEvent) {
+    mic.addEventListener("pointerdown", (e) => {
+      if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+      e.preventDefault();
+      try {
+        mic.setPointerCapture(e.pointerId);
+      } catch {
+        /* ignore */
+      }
+      press();
+    });
+    mic.addEventListener("pointerup", (e) => e.isPrimary && release());
+    mic.addEventListener("pointercancel", (e) => e.isPrimary && release());
+    // iOS: stop the long-press text selection, callout and double-tap zoom.
+    mic.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+  } else {
+    mic.addEventListener(
+      "touchstart",
+      (e) => {
+        e.preventDefault();
+        press();
+      },
+      { passive: false },
+    );
+    mic.addEventListener("touchend", (e) => {
+      e.preventDefault();
+      release();
+    });
+    mic.addEventListener("touchcancel", release);
+    mic.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      press();
+    });
+    mic.addEventListener("mouseup", release);
+  }
+  mic.addEventListener("contextmenu", (e) => e.preventDefault());
+  box.addEventListener("selectstart", (e) => {
+    if (!e.target.closest?.("input")) e.preventDefault();
+  });
+  // Keyboard (Enter/Space) and screen readers activate the button with a plain click.
+  mic.addEventListener("click", () => {
+    if (performance.now() - lastPointer < 1000) return; // already handled by touch/mouse
+    if (mic.disabled || busy) return;
+    if (session) session.stop();
+    else {
+      mode = "tap";
+      start("click");
+    }
   });
 
   box.querySelector(".type-toggle").addEventListener("click", () => {
@@ -161,6 +295,7 @@ export function micBlock(ctx, { prompt = "Нажмите и говорите", m
     e.preventDefault();
     const text = input.value.trim();
     if (!text || busy) return;
+    session?.stop();
     live.textContent = `«${text}»`;
     input.value = "";
     await handle(text, [], true);

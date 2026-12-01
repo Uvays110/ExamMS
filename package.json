@@ -1,6 +1,6 @@
 {
   "name": "speakcore",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "SpeakCore — free English speaking course for absolute beginners (A0–A1). Static site: browser speech recognition + British voice, 3D core.",
   "type": "module",
@@ -10,7 +10,8 @@
   "scripts": {
     "dev": "node scripts/serve.mjs",
     "test": "node --test",
-    "build:vendor": "node scripts/build-vendor.mjs"
+    "build:vendor": "node scripts/build-vendor.mjs",
+    "bump": "node scripts/bump-version.mjs"
   },
   "repository": {
     "type": "git",

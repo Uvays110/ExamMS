@@ -1,12 +1,12 @@
 // SpeakCore — app shell: router, views, lesson runner, settings and the 3D core.
 // Everything runs in the browser: no server, no accounts, no paid APIs.
-import { checkWord, stars as starCount } from "./check.js";
-import { BUILD_STAGES, DAY_NAMES, DAYS_PER_UNIT, SOUNDS, TOTAL_DAYS, UNITS, lessonSteps, questionsUpTo } from "./content.js";
-import { EXERCISES, micBlock } from "./exercises.js";
-import * as progress from "./progress.js";
-import * as speech from "./speech.js";
-import { store } from "./store.js";
-import { $, $$, confirmSheet, el, esc, greeting, icon, openSheet, plural, starsHtml, toast } from "./ui.js";
+import { checkWord, stars as starCount } from "./check.js?v=2.1.0";
+import { BUILD_STAGES, DAY_NAMES, DAYS_PER_UNIT, SOUNDS, TOTAL_DAYS, UNITS, lessonSteps, questionsUpTo } from "./content.js?v=2.1.0";
+import { EXERCISES, micBlock } from "./exercises.js?v=2.1.0";
+import * as progress from "./progress.js?v=2.1.0";
+import * as speech from "./speech.js?v=2.1.0";
+import { store } from "./store.js?v=2.1.0";
+import { $, $$, confirmSheet, el, esc, greeting, icon, openSheet, plural, starsHtml, toast } from "./ui.js?v=2.1.0";
 
 const html = document.documentElement;
 const shuffle = (list) => {
@@ -87,7 +87,7 @@ function useCssCore() {
 async function initCore() {
   if (store.get("core", "on") === "off" || !hasWebGL()) return useCssCore();
   try {
-    const { AICore } = await import("./core3d.js");
+    const { AICore } = await import("./core3d.js?v=2.1.0");
     const impl = new AICore($("#core-canvas"), { levelProvider: () => speech.level() });
     impl.onContextLost = useCssCore;
     impl.start();
@@ -828,6 +828,7 @@ function openSettings() {
 
 function micCheck() {
   const ctx = { aborted: false };
+  let meter = null;
   return openSheet((body, close) => {
     body.append(sheetHead("Проверка звука и микрофона"));
     const s1 = el(`<div class="check-step"><span class="num">1</span><div>
@@ -838,12 +839,20 @@ function micCheck() {
     </div></div>`);
     const s2 = el(`<div class="check-step"><span class="num">2</span><div>
       <b>Микрофон</b>
-      <p class="muted small">Нажмите на микрофон и скажите: <b lang="en">Hello!</b> Браузер спросит разрешение — нажмите «Разрешить».</p>
+      <p class="muted small">Нажмите кнопку и скажите что-нибудь вслух. Браузер спросит разрешение — нажмите «Разрешить». Полоска должна двигаться от вашего голоса.</p>
+      <button class="pill-btn" type="button" data-mic-test>${icon("mic")}<span>Включить микрофон</span></button>
+      <div class="bar level-meter" hidden aria-hidden="true"><i style="--p:0%"></i></div>
+      <div class="mic-test-result" aria-live="polite"></div>
+    </div></div>`);
+    const s3 = el(`<div class="check-step"><span class="num">3</span><div>
+      <b>Распознавание речи</b>
+      <p class="muted small">Нажмите на большой микрофон и скажите: <b lang="en">Hello!</b> Можно нажать один раз или удерживать, пока говорите.</p>
       <div class="mic-slot"></div>
       <div class="fb-slot" aria-live="polite"></div>
     </div></div>`);
+    const diag = el(`<p class="muted small diag"></p>`);
     const done = el(`<button class="btn btn-primary btn-lg wide" type="button">${icon("check")}<span>Готово</span></button>`);
-    body.append(s1, s2, done);
+    body.append(s1, s2, s3, done, diag);
 
     const info = s1.querySelector(".voice-info");
     s1.querySelector("[data-hear]").addEventListener("click", async () => {
@@ -857,22 +866,62 @@ function micCheck() {
           : britishHint();
       speech.speak("Hello! Welcome to SpeakCore. Let's learn to speak English.");
     });
-    const fb = s2.querySelector(".fb-slot");
-    s2.querySelector(".mic-slot").append(
+
+    // Step 2: the microphone itself — permission and a live level meter.
+    const testBtn = s2.querySelector("[data-mic-test]");
+    const levelBar = s2.querySelector(".level-meter");
+    const levelFill = levelBar.querySelector("i");
+    const testResult = s2.querySelector(".mic-test-result");
+    testBtn.addEventListener("click", async () => {
+      if (meter) return;
+      testBtn.disabled = true;
+      testBtn.querySelector("span").textContent = "Говорите…";
+      testResult.innerHTML = "";
+      levelBar.hidden = false;
+      meter = speech.testMicrophone({ ms: 5000, onLevel: (v) => levelFill.style.setProperty("--p", `${Math.round(v * 100)}%`) });
+      const r = await meter.promise;
+      meter = null;
+      testBtn.disabled = false;
+      testBtn.querySelector("span").textContent = "Проверить ещё раз";
+      levelBar.hidden = true;
+      if (!r.ok) {
+        testResult.innerHTML = `<p class="mic-error">${esc(speech.listenError(r.error))}</p>`;
+      } else if (r.peak >= 0 && r.peak < 0.02) {
+        testResult.innerHTML = `<div class="fb fb-warn"><div class="fb-head">${icon("lightbulb")}<b>Микрофон включён, но звука почти нет</b></div><p>Говорите громче и ближе к телефону. Проверьте, не закрыт ли микрофон чехлом.</p></div>`;
+      } else {
+        testResult.innerHTML = `<div class="fb fb-ok"><div class="fb-head">${icon("check")}<b>Микрофон работает и слышит вас!</b></div></div>`;
+        store.set("onboarded", true);
+      }
+      updateDiag();
+    });
+
+    // Step 3: speech recognition — the same microphone button as in lessons.
+    const fb = s3.querySelector(".fb-slot");
+    s3.querySelector(".mic-slot").append(
       micBlock(ctx, {
         prompt: "Нажмите и скажите «Hello!»",
-        maxMs: 6000,
+        maxMs: 8000,
         onResult: async (text) => {
           const r = checkWord("hello", text);
-          fb.innerHTML = `<div class="fb fb-ok"><div class="fb-head">${icon("check")}<b>Микрофон работает!</b></div>
+          fb.innerHTML = `<div class="fb fb-ok"><div class="fb-head">${icon("check")}<b>Распознавание работает!</b></div>
             <p>Телефон услышал: «${esc(text)}».${r.status === "ok" ? " Отлично!" : " Если не совсем точно — не страшно, для этого и занимаемся."}</p></div>`;
           store.set("onboarded", true);
           speech.speak("Great! I can hear you.");
         },
       }),
     );
+
+    // Short technical summary: handy if something still does not work.
+    const updateDiag = async () => {
+      const perm = await speech.micPermission();
+      const permText = { granted: "разрешён", denied: "запрещён", prompt: "спросит при нажатии" }[perm] || "—";
+      diag.textContent = `Распознавание речи: ${speech.STT_OK ? "есть" : "нет"} · Запись звука: ${speech.REC_OK ? "есть" : "нет"} · Микрофон: ${permText} · Язык: ${store.get("recLang", "en-GB")}`;
+    };
+    updateDiag();
+
     const finish = () => {
       ctx.aborted = true;
+      meter?.stop();
       speech.abortListening();
       store.set("onboarded", true);
       close();
@@ -881,6 +930,7 @@ function micCheck() {
     body.querySelector("[data-x]").addEventListener("click", finish);
   }).then(() => {
     ctx.aborted = true;
+    meter?.stop();
     speech.abortListening();
     if (!lesson.active && $(".welcome")) render();
   });
@@ -1058,7 +1108,13 @@ sheet.addEventListener("click", (e) => {
 });
 
 // iOS only lets a page speak after the first tap.
-["touchend", "click"].forEach((type) => document.addEventListener(type, () => speech.unlock(), { once: true, capture: true }));
+// (unlock() does nothing once done, or while the microphone is open.)
+["touchend", "click"].forEach((type) => document.addEventListener(type, () => speech.unlock(), { capture: true, passive: true }));
+
+// Leaving the app (another tab, locking the phone) closes the microphone.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) speech.abortListening();
+});
 
 if (currentPath() === "lesson") history.replaceState(null, "", "#/");
 render();
